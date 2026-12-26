@@ -1,0 +1,125 @@
+[general]
+toggle_grab_keys = ["KEY_F12"]
+toggle_grab_chord = ["BTN_SELECT", "BTN_START"]
+inspect_key = "KEY_F11"
+shift_key = "BTN_TL"
+trigger_l_axis = "ABS_BRAKE"
+trigger_r_axis = "ABS_GAS"
+trigger_threshold = 0.25
+auto_orientation = true
+auto_switch_profiles = true
+profiles_dir = "/data/local/tmp/profiles"
+
+[left_stick]
+enabled = true
+center = [0.16, 0.72]
+radius = 0.14
+axis_x = "ABS_X"
+axis_y = "ABS_Y"
+deadzone = 0.12
+anti_deadzone = 0.04
+curve = 1.3
+wasd = true
+walk_key = "KEY_LEFTSHIFT"
+walk_scale = 0.45
+
+[mouse_aim]
+enabled = true
+center = [0.68, 0.50]
+box_radius = 0.26
+sens_x = 0.0013
+sens_y = 0.0013
+ads_key = "BTN_RIGHT"
+ads_mult = 0.6
+reset_idle_ms = 220
+
+[right_stick_cam]
+enabled = true
+mode = "camera"
+center = [0.68, 0.50]
+box_x = 0.25
+box_y = 0.36
+radius = 0.14
+axis_x = "ABS_Z"
+axis_y = "ABS_RZ"
+deadzone = 0.14
+curve = 1.8
+speed = 0.0045
+recenter_pause_ticks = 3
+
+[[binds]]
+input = "HOME"
+system = "home"
+
+[[binds]]
+input = "BTN_A"
+pos = [0.89, 0.80]
+
+[[binds]]
+input = "BTN_B"
+pos = [0.94, 0.67]
+
+[[binds]]
+input = "BTN_X"
+pos = [0.80, 0.83]
+
+[[binds]]
+input = "BTN_Y"
+pos = [0.84, 0.63]
+
+[[binds]]
+input = "BTN_LB"
+pos = [0.12, 0.42]
+
+[[binds]]
+input = "BTN_RB"
+pos = [0.90, 0.46]
+
+[[binds]]
+input = "TRIGGER_L"
+pos = [0.92, 0.34]
+
+[[binds]]
+input = "TRIGGER_R"
+pos = [0.84, 0.52]
+
+[[binds]]
+input = "DPAD_UP"
+pos = [0.50, 0.88]
+
+[[binds]]
+input = "DPAD_DOWN"
+pos = [0.58, 0.88]
+
+[[binds]]
+input = "DPAD_LEFT"
+pos = [0.42, 0.88]
+
+[[binds]]
+input = "DPAD_RIGHT"
+pos = [0.66, 0.88]
+
+[[binds]]
+input = "L3"
+pos = [0.16, 0.52]
+mode = "toggle"
+
+[[binds]]
+input = "R3"
+pos = [0.76, 0.88]
+
+[[binds]]
+input = "BTN_START"
+pos = [0.95, 0.08]
+
+[[binds]]
+input = "BTN_SELECT"
+pos = [0.88, 0.08]
+
+[[binds]]
+input = "KEY_SPACE"
+pos = [0.89, 0.80]
+
+[[binds]]
+input = "LMB"
+pos = [0.84, 0.52]
