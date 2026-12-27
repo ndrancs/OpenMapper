@@ -7,7 +7,7 @@ Open-source low-latency Android input mapper with **Root (evdev + uinput)** and 
 ## Features
 - **Root (evdev + uinput)** 10-slot multitouch daemon in Rust + rootless **Shizuku** mode
 - **Material You UI** with System / Light / Dark + Deep Black (AMOLED) toggle
-- **Languages:** Russian, English, Polish, German
+- **Languages:** English (default), Russian, Polish, German
 - **Visual Overlay Editor** directly on top of games
 - **MOBA / Brawl Stars Ready:** anti-springback, curve, deadzone, anti-deadzone, smoothing, invert X/Y, cancel key, and **3+ extra sticks** (Hold/Toggle)
 - **Button Chords & Multi-Touch:** combos (BTN_LB+BTN_A) and 2+ simultaneous or sequential taps per button

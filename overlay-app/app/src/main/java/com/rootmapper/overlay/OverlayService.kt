@@ -80,7 +80,7 @@ class OverlayService : Service() {
         nm.createNotificationChannel(NotificationChannel(chId, "RootMapper Overlay", NotificationManager.IMPORTANCE_LOW))
         val notif = Notification.Builder(this, chId)
             .setContentTitle("OpenMapper")
-            .setContentText("Оверлей и тач-курсор активны")
+            .setContentText("Overlay and touch cursor are active")
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
@@ -194,7 +194,7 @@ class OverlayService : Service() {
             ApiClient.getProfile { prof ->
                 mainHandler.post {
                     if (prof == null) {
-                        Toast.makeText(this, "Демон rootmapper не запущен!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "RootMapper daemon is not running!", Toast.LENGTH_SHORT).show()
                         ApiClient.setEditorMode(false); showBubble(); return@post
                     }
                     currentPkg = st?.optString("pkg", "") ?: ""
@@ -217,7 +217,7 @@ class OverlayService : Service() {
             background = pillBg(theme.withAlpha(theme.surface, 232), 14); setPadding(dp(8), dp(6), dp(8), dp(6))
         }
         topBar.addView(TextView(this).apply {
-            val pkgShort = if (currentPkg.isNotBlank()) currentPkg.substringAfterLast(".") else "Общий"
+            val pkgShort = if (currentPkg.isNotBlank()) currentPkg.substringAfterLast(".") else "Global"
             text = "[$pkgShort]"; setTextColor(Color.rgb(120, 220, 255)); textSize = 12f; setPadding(dp(4), 0, dp(8), 0)
         })
 
@@ -279,7 +279,7 @@ class OverlayService : Service() {
         val prof = editorCanvas?.profile ?: return
         ApiClient.saveProfile(prof, pkg) { ok ->
             mainHandler.post {
-                Toast.makeText(this, if (ok) "Профиль сохранён и применён!" else "Ошибка сохранения", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, if (ok) "Profile saved and applied!" else "Failed to save profile", Toast.LENGTH_SHORT).show()
                 ApiClient.setEditorMode(false); removeEditor(); showBubble()
             }
         }
@@ -325,22 +325,22 @@ class OverlayService : Service() {
                 setOnCheckedChangeListener { _, checked -> obj.put("enabled", checked); canvas.invalidate() }
             })
         }
-        addToggle("Левый стик", "left_stick", true)
-        addToggle("Правый стик", "right_stick_cam", true)
-        addToggle("Физ. мышь", "mouse_aim", true)
+        addToggle("Left stick", "left_stick", true)
+        addToggle("Right stick", "right_stick_cam", true)
+        addToggle("Physical mouse", "mouse_aim", true)
         box.addView(row)
 
-        box.addView(headerText("Режим курсора-мыши (с правого стика)"))
+        box.addView(headerText("Mouse cursor mode (right stick)"))
         val curObj = canvas.profile.optJSONObject("cursor") ?: JSONObject().also { canvas.profile.put("cursor", it) }
 
         box.addView(Switch(this).apply {
-            text = "Включить режим курсора  "; setTextColor(Color.rgb(140, 240, 200))
+            text = "Enable cursor mode  "; setTextColor(Color.rgb(140, 240, 200))
             isChecked = curObj.optBoolean("enabled", true)
             setOnCheckedChangeListener { _, checked -> curObj.put("enabled", checked) }
         })
         box.addView(Button(this).apply {
             val m = curObj.optString("mode", "touch")
-            text = if (m == "touch") "Тип: Тач-курсор (везде, в т.ч. в играх)" else "Тип: Системная мышь (uinput)"
+            text = if (m == "touch") "Type: Touch cursor (including in games)" else "Type: System mouse (uinput)"
             setOnClickListener {
                 curObj.put("mode", if (curObj.optString("mode", "touch") == "touch") "native" else "touch")
                 showTogglesPanel()
@@ -355,26 +355,26 @@ class OverlayService : Service() {
         }
         box.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(keyPickBtn("Вкл/Выкл", "toggle_key", "R3"))
-            addView(keyPickBtn("Клик", "click_key", "BTN_A"))
+            addView(keyPickBtn("Toggle", "toggle_key", "R3"))
+            addView(keyPickBtn("Click", "click_key", "BTN_A"))
         })
         box.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(keyPickBtn("Доп. клик", "alt_click_key", "TRIGGER_R"))
-            addView(keyPickBtn("ПКМ/Назад", "right_click_key", "BTN_B"))
+            addView(keyPickBtn("Alt. click", "alt_click_key", "TRIGGER_R"))
+            addView(keyPickBtn("Right-click/Back", "right_click_key", "BTN_B"))
         })
 
-        box.addView(sliderRow("Скорость", curObj.optDouble("speed", 0.0075), 0.002, 0.025) { curObj.put("speed", it) })
+        box.addView(sliderRow("Speed", curObj.optDouble("speed", 0.0075), 0.002, 0.025) { curObj.put("speed", it) })
         box.addView(sliderRow("Deadzone", curObj.optDouble("deadzone", 0.14), 0.0, 0.45) { curObj.put("deadzone", it) })
-        box.addView(sliderRow("Кривая", curObj.optDouble("curve", 1.6), 0.5, 3.5) { curObj.put("curve", it) })
-        box.addView(sliderRow("Плавность", curObj.optDouble("smoothing", 0.20), 0.0, 0.85) { curObj.put("smoothing", it) })
+        box.addView(sliderRow("Curve", curObj.optDouble("curve", 1.6), 0.5, 3.5) { curObj.put("curve", it) })
+        box.addView(sliderRow("Smoothing", curObj.optDouble("smoothing", 0.20), 0.0, 0.85) { curObj.put("smoothing", it) })
         box.addView(Switch(this).apply {
-            text = "Скролл левым стиком  "; setTextColor(Color.WHITE)
+            text = "Scroll with left stick  "; setTextColor(Color.WHITE)
             isChecked = curObj.optBoolean("scroll_with_left_stick", true)
             setOnCheckedChangeListener { _, checked -> curObj.put("scroll_with_left_stick", checked) }
         })
         box.addView(invertRow(curObj))
-        box.addView(Button(this).apply { text = "Готово"; setOnClickListener { box.visibility = View.GONE } })
+        box.addView(Button(this).apply { text = "Done"; setOnClickListener { box.visibility = View.GONE } })
     }
 
     private fun rebuildInspector(sel: SelectedItem) {
@@ -387,56 +387,56 @@ class OverlayService : Service() {
         when (sel) {
             is SelectedItem.LeftStick -> {
                 val ls = canvas.profile.optJSONObject("left_stick") ?: return
-                box.addView(headerText("Левый стик (LS / WASD)"))
-                box.addView(sliderRow("Радиус", ls.optDouble("radius", 0.14), 0.06, 0.32) { ls.put("radius", it); canvas.invalidate() })
+                box.addView(headerText("Left stick (LS / WASD)"))
+                box.addView(sliderRow("Radius", ls.optDouble("radius", 0.14), 0.06, 0.32) { ls.put("radius", it); canvas.invalidate() })
                 box.addView(sliderRow("Deadzone", ls.optDouble("deadzone", 0.12), 0.0, 0.45) { ls.put("deadzone", it) })
                 box.addView(sliderRow("Anti-DZ", ls.optDouble("anti_deadzone", 0.04), 0.0, 0.40) { ls.put("anti_deadzone", it) })
-                box.addView(sliderRow("Кривая", ls.optDouble("curve", 1.3), 0.5, 3.0) { ls.put("curve", it) })
-                box.addView(sliderRow("Плавность", ls.optDouble("smoothing", 0.15), 0.0, 0.85) { ls.put("smoothing", it) })
+                box.addView(sliderRow("Curve", ls.optDouble("curve", 1.3), 0.5, 3.0) { ls.put("curve", it) })
+                box.addView(sliderRow("Smoothing", ls.optDouble("smoothing", 0.15), 0.0, 0.85) { ls.put("smoothing", it) })
                 box.addView(invertRow(ls))
             }
             is SelectedItem.RightStick -> {
                 val rs = canvas.profile.optJSONObject("right_stick_cam") ?: return
-                box.addView(headerText("Правый стик (RS)"))
+                box.addView(headerText("Right stick (RS)"))
                 box.addView(Button(this).apply {
                     val m = rs.optString("mode", "camera")
-                    text = if (m == "camera") "Режим: Камера (Шутер)" else "Режим: Джойстик (BS / MOBA)"
+                    text = if (m == "camera") "Mode: Camera (Shooter)" else "Mode: Joystick (BS / MOBA)"
                     setOnClickListener {
                         rs.put("mode", if (rs.optString("mode", "camera") == "camera") "joystick" else "camera")
                         canvas.invalidate(); rebuildInspector(sel)
                     }
                 })
                 if (rs.optString("mode", "camera") == "joystick") {
-                    box.addView(sliderRow("Радиус", rs.optDouble("radius", 0.14), 0.06, 0.32) { rs.put("radius", it); canvas.invalidate() })
-                    box.addView(sliderRow("Мин. прицел", rs.optDouble("min_aim_radius", 0.38), 0.0, 0.80) { rs.put("min_aim_radius", it) })
-                    box.addView(sliderRow("Порог старта", rs.optDouble("engage_deadzone", 0.22), 0.10, 0.50) { rs.put("engage_deadzone", it) })
+                    box.addView(sliderRow("Radius", rs.optDouble("radius", 0.14), 0.06, 0.32) { rs.put("radius", it); canvas.invalidate() })
+                    box.addView(sliderRow("Min. aim", rs.optDouble("min_aim_radius", 0.38), 0.0, 0.80) { rs.put("min_aim_radius", it) })
+                    box.addView(sliderRow("Engage threshold", rs.optDouble("engage_deadzone", 0.22), 0.10, 0.50) { rs.put("engage_deadzone", it) })
                     box.addView(Switch(this).apply {
-                        text = "Анти-отскок пружины (BS)  "; setTextColor(Color.WHITE)
+                        text = "Anti-springback (BS)  "; setTextColor(Color.WHITE)
                         isChecked = rs.optBoolean("anti_springback", true)
                         setOnCheckedChangeListener { _, checked -> rs.put("anti_springback", checked) }
                     })
                     box.addView(Button(this).apply {
-                        text = "Отмена прицела: ${rs.optString("cancel_key", "BTN_B")}"
+                        text = "Cancel aim: ${rs.optString("cancel_key", "BTN_B")}"
                         setOnClickListener { startKeyCapture { cap -> rs.put("cancel_key", cap); rebuildInspector(sel) } }
                     })
                 } else {
-                    box.addView(sliderRow("Скорость", rs.optDouble("speed", 0.0045), 0.001, 0.015) { rs.put("speed", it) })
-                    box.addView(sliderRow("Зона X", rs.optDouble("box_x", 0.25), 0.10, 0.45) { rs.put("box_x", it); canvas.invalidate() })
-                    box.addView(sliderRow("Зона Y", rs.optDouble("box_y", 0.36), 0.10, 0.45) { rs.put("box_y", it); canvas.invalidate() })
+                    box.addView(sliderRow("Speed", rs.optDouble("speed", 0.0045), 0.001, 0.015) { rs.put("speed", it) })
+                    box.addView(sliderRow("Zone X", rs.optDouble("box_x", 0.25), 0.10, 0.45) { rs.put("box_x", it); canvas.invalidate() })
+                    box.addView(sliderRow("Zone Y", rs.optDouble("box_y", 0.36), 0.10, 0.45) { rs.put("box_y", it); canvas.invalidate() })
                 }
                 box.addView(sliderRow("Deadzone", rs.optDouble("deadzone", 0.14), 0.0, 0.45) { rs.put("deadzone", it) })
                 box.addView(sliderRow("Anti-DZ", rs.optDouble("anti_deadzone", 0.05), 0.0, 0.40) { rs.put("anti_deadzone", it) })
-                box.addView(sliderRow("Кривая", rs.optDouble("curve", 1.6), 0.5, 3.5) { rs.put("curve", it) })
-                box.addView(sliderRow("Плавность", rs.optDouble("smoothing", 0.25), 0.0, 0.85) { rs.put("smoothing", it) })
+                box.addView(sliderRow("Curve", rs.optDouble("curve", 1.6), 0.5, 3.5) { rs.put("curve", it) })
+                box.addView(sliderRow("Smoothing", rs.optDouble("smoothing", 0.25), 0.0, 0.85) { rs.put("smoothing", it) })
                 box.addView(invertRow(rs))
             }
             is SelectedItem.ExtraStick -> {
                 val extras = canvas.profile.optJSONArray("extra_sticks") ?: return
                 val es = extras.optJSONObject(sel.index) ?: return
-                box.addView(headerText("Доп. стик S${sel.index + 1} (${es.optString("trigger", "?")})"))
+                box.addView(headerText("Extra stick S${sel.index + 1} (${es.optString("trigger", "?")})"))
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 row.addView(Button(this).apply {
-                    text = "Кнопка: ${es.optString("trigger", "?")}"
+                    text = "Button: ${es.optString("trigger", "?")}"
                     setOnClickListener { startKeyCapture { cap -> es.put("trigger", cap); canvas.invalidate(); rebuildInspector(sel) } }
                 })
                 row.addView(Button(this).apply {
@@ -447,36 +447,36 @@ class OverlayService : Service() {
                     }
                 })
                 row.addView(Button(this).apply {
-                    text = if (es.optString("target", "right") == "left") "Левый" else "Правый"
+                    text = if (es.optString("target", "right") == "left") "Left" else "Right"
                     setOnClickListener {
                         es.put("target", if (es.optString("target", "right") == "right") "left" else "right")
                         rebuildInspector(sel)
                     }
                 })
                 row.addView(Button(this).apply {
-                    text = "Удалить"; setTextColor(Color.rgb(255, 110, 110))
+                    text = "Delete"; setTextColor(Color.rgb(255, 110, 110))
                     setOnClickListener { extras.remove(sel.index); canvas.clearSelection() }
                 })
                 box.addView(row)
-                box.addView(sliderRow("Радиус", es.optDouble("radius", 0.14), 0.06, 0.32) { es.put("radius", it); canvas.invalidate() })
-                box.addView(sliderRow("Мин. прицел", es.optDouble("min_aim_radius", 0.38), 0.0, 0.80) { es.put("min_aim_radius", it) })
+                box.addView(sliderRow("Radius", es.optDouble("radius", 0.14), 0.06, 0.32) { es.put("radius", it); canvas.invalidate() })
+                box.addView(sliderRow("Min. aim", es.optDouble("min_aim_radius", 0.38), 0.0, 0.80) { es.put("min_aim_radius", it) })
             }
             is SelectedItem.MouseAim -> {
                 val ma = canvas.profile.optJSONObject("mouse_aim") ?: return
-                box.addView(headerText("Прицел физ. мышью"))
-                box.addView(sliderRow("Сенса X", ma.optDouble("sens_x", 0.0013), 0.0002, 0.0050) { ma.put("sens_x", it) })
-                box.addView(sliderRow("Сенса Y", ma.optDouble("sens_y", 0.0013), 0.0002, 0.0050) { ma.put("sens_y", it) })
-                box.addView(sliderRow("ADS множ.", ma.optDouble("ads_mult", 0.6), 0.1, 1.5) { ma.put("ads_mult", it) })
+                box.addView(headerText("Physical mouse aim"))
+                box.addView(sliderRow("Sensitivity X", ma.optDouble("sens_x", 0.0013), 0.0002, 0.0050) { ma.put("sens_x", it) })
+                box.addView(sliderRow("Sensitivity Y", ma.optDouble("sens_y", 0.0013), 0.0002, 0.0050) { ma.put("sens_y", it) })
+                box.addView(sliderRow("ADS multiplier", ma.optDouble("ads_mult", 0.6), 0.1, 1.5) { ma.put("ads_mult", it) })
             }
             is SelectedItem.Bind -> {
                 val binds = canvas.profile.optJSONArray("binds") ?: return
                 val b = binds.optJSONObject(sel.index) ?: return
                 val extraArr = b.optJSONArray("extra_pos") ?: JSONArray().also { b.put("extra_pos", it) }
-                box.addView(headerText("Кнопка: ${b.optString("input", "?")} (точек: ${1 + extraArr.length()})"))
+                box.addView(headerText("Button: ${b.optString("input", "?")} (points: ${1 + extraArr.length()})"))
 
                 val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 row1.addView(Button(this).apply {
-                    text = "Переназначить"
+                    text = "Remap"
                     setOnClickListener { startKeyCapture { cap -> b.put("input", cap); canvas.invalidate(); rebuildInspector(sel) } }
                 })
                 row1.addView(Button(this).apply {
@@ -487,21 +487,21 @@ class OverlayService : Service() {
                     }
                 })
                 row1.addView(Button(this).apply {
-                    text = if (b.optBoolean("shift", false)) "Shift: ДА" else "Shift: НЕТ"
+                    text = if (b.optBoolean("shift", false)) "Shift: YES" else "Shift: NO"
                     setOnClickListener {
                         b.put("shift", !b.optBoolean("shift", false))
                         canvas.invalidate(); rebuildInspector(sel)
                     }
                 })
                 row1.addView(Button(this).apply {
-                    text = "Удалить"; setTextColor(Color.rgb(255, 110, 110))
+                    text = "Delete"; setTextColor(Color.rgb(255, 110, 110))
                     setOnClickListener { binds.remove(sel.index); canvas.clearSelection() }
                 })
                 box.addView(row1)
 
                 val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 row2.addView(Button(this).apply {
-                    text = "+ Точка"
+                    text = "+ Point"
                     setOnClickListener {
                         val posArr = b.optJSONArray("pos")
                         val bx = posArr?.optDouble(0, 0.5) ?: 0.5
@@ -513,7 +513,7 @@ class OverlayService : Service() {
                 })
                 if (extraArr.length() > 0) {
                     row2.addView(Button(this).apply {
-                        text = "- Точка"
+                        text = "- Point"
                         setOnClickListener {
                             extraArr.remove(if (sel.subPoint >= 0) sel.subPoint else extraArr.length() - 1)
                             canvas.selectBind(sel.index, -1)
@@ -521,7 +521,7 @@ class OverlayService : Service() {
                     })
                     row2.addView(Button(this).apply {
                         val mm = b.optString("multi_mode", "simultaneous")
-                        text = if (mm == "sequence") "Клик: По очереди" else "Клик: Одновременно"
+                        text = if (mm == "sequence") "Tap: Sequential" else "Tap: Simultaneous"
                         setOnClickListener {
                             b.put("multi_mode", if (mm == "simultaneous") "sequence" else "simultaneous")
                             canvas.invalidate(); rebuildInspector(sel)
@@ -531,10 +531,10 @@ class OverlayService : Service() {
                 box.addView(row2)
 
                 if (extraArr.length() > 0 && b.optString("multi_mode", "simultaneous") == "sequence") {
-                    box.addView(sliderRow("Пауза мс", b.optDouble("seq_delay_ms", 45.0), 0.0, 400.0) { b.put("seq_delay_ms", (it.toInt() / 5) * 5) })
-                    box.addView(sliderRow("Длит. нажатия", b.optDouble("seq_hold_ms", 40.0), 10.0, 200.0) { b.put("seq_hold_ms", (it.toInt() / 5) * 5) })
+                    box.addView(sliderRow("Delay (ms)", b.optDouble("seq_delay_ms", 45.0), 0.0, 400.0) { b.put("seq_delay_ms", (it.toInt() / 5) * 5) })
+                    box.addView(sliderRow("Hold duration (ms)", b.optDouble("seq_hold_ms", 40.0), 10.0, 200.0) { b.put("seq_hold_ms", (it.toInt() / 5) * 5) })
                 }
-                box.addView(sliderRow("Turbo мс (0=выкл)", b.optDouble("turbo_ms", 0.0), 0.0, 300.0) {
+                box.addView(sliderRow("Turbo (ms, 0=off)", b.optDouble("turbo_ms", 0.0), 0.0, 300.0) {
                     b.put("turbo_ms", (it.toInt() / 10) * 10); canvas.invalidate()
                 })
             }
@@ -545,11 +545,11 @@ class OverlayService : Service() {
     private fun invertRow(obj: JSONObject): LinearLayout {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(Switch(this).apply {
-            text = "Инверт X  "; setTextColor(Color.WHITE); isChecked = obj.optBoolean("invert_x", false)
+            text = "Invert X  "; setTextColor(Color.WHITE); isChecked = obj.optBoolean("invert_x", false)
             setOnCheckedChangeListener { _, checked -> obj.put("invert_x", checked) }
         })
         row.addView(Switch(this).apply {
-            text = "Инверт Y  "; setTextColor(Color.WHITE); isChecked = obj.optBoolean("invert_y", false)
+            text = "Invert Y  "; setTextColor(Color.WHITE); isChecked = obj.optBoolean("invert_y", false)
             setOnCheckedChangeListener { _, checked -> obj.put("invert_y", checked) }
         })
         return row
@@ -591,7 +591,7 @@ class OverlayService : Service() {
         val comboList = mutableListOf<String>()
 
         val titleTv = TextView(this).apply {
-            text = "Нажми кнопку на геймпаде / клаве / мыши..."
+            text = "Press a gamepad, keyboard, or mouse button..."
             setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(8))
         }
         cap.addView(titleTv)
@@ -604,7 +604,7 @@ class OverlayService : Service() {
 
         val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val doneBtn = Button(this).apply {
-            text = "Готово"; visibility = View.GONE
+            text = "Done"; visibility = View.GONE
             setOnClickListener {
                 if (comboList.isNotEmpty()) {
                     stopCapturePolling(); cap.visibility = View.GONE; onCaptured(comboList.joinToString("+"))
@@ -612,14 +612,14 @@ class OverlayService : Service() {
             }
         }
         val toggleComboBtn = Button(this).apply {
-            text = "Сочетание (+): ВЫКЛ"
+            text = "Combo (+): OFF"
             setOnClickListener {
                 comboMode = !comboMode
                 if (comboMode) {
-                    text = "Сочетание (+): ВКЛ"; titleTv.text = "Нажимай кнопки по очереди (L1, потом A)..."
-                    comboPreview.visibility = View.VISIBLE; comboPreview.text = "Ожидание..."; doneBtn.visibility = View.VISIBLE
+                    text = "Combo (+): ON"; titleTv.text = "Press buttons one at a time (L1, then A)..."
+                    comboPreview.visibility = View.VISIBLE; comboPreview.text = "Waiting..."; doneBtn.visibility = View.VISIBLE
                 } else {
-                    comboList.clear(); text = "Сочетание (+): ВЫКЛ"; titleTv.text = "Нажми кнопку на геймпаде / клаве / мыши..."
+                    comboList.clear(); text = "Combo (+): OFF"; titleTv.text = "Press a gamepad, keyboard, or mouse button..."
                     comboPreview.visibility = View.GONE; doneBtn.visibility = View.GONE
                 }
             }

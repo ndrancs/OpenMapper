@@ -142,7 +142,7 @@ object ApiClient {
             } catch (_: Exception) { false }
             if (okApi) { cb(true); return@thread }
 
-            // Fallback если демон сейчас остановлен: если исходник TOML — пишем напрямую через su
+            // If the daemon is stopped, write TOML source files directly through su as a fallback.
             if (!rawText.trim().startsWith("{")) {
                 val okSu = runCatching {
                     val tmp = File(ctx.cacheDir, "import_prof.toml")

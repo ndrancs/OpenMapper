@@ -75,7 +75,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
         }
 
-        // Корневой контейнер: закреплённая шапка сверху + скролл снизу
+        // Root container: pinned header above the scrollable content
         val rootWrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(theme.bg)
@@ -109,7 +109,7 @@ class MainActivity : Activity() {
         })
         rootWrap.addView(header)
 
-        // Тонкий разделитель под закреплённой шапкой
+        // Thin divider below the pinned header
         rootWrap.addView(View(this).apply {
             setBackgroundColor(theme.withAlpha(theme.outline, 45))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
@@ -124,7 +124,7 @@ class MainActivity : Activity() {
             setPadding(theme.dp(16), theme.dp(12), theme.dp(16), theme.dp(24))
         }
 
-        // Переключатель ROOT / SHIZUKU прямо перед карточкой запуска
+        // ROOT / SHIZUKU selector directly above the launch card
         val modeBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             background = theme.shape(theme.surface, 22)
@@ -171,7 +171,7 @@ class MainActivity : Activity() {
         modeBar.addView(shizukuModePill)
         root.addView(modeBar)
 
-        // Карточка статуса и управления запуском
+        // Status and launch controls card
         val statusCard = makeCard(theme.surface)
         binStatusTv = TextView(this).apply {
             text = ""; textSize = 13f; typeface = Typeface.DEFAULT_BOLD
@@ -270,7 +270,7 @@ class MainActivity : Activity() {
         root.addView(statusCard)
         root.addView(spaceH(16))
 
-        // Профили управления — одна кнопка загрузки
+        // Control profiles with a single load button
         root.addView(TextView(this).apply {
             text = str.profilesHeader
             setTextColor(theme.onSurface)
@@ -303,7 +303,7 @@ class MainActivity : Activity() {
         scroll.addView(root)
         rootWrap.addView(scroll)
 
-        // Адаптация под статус-бар с часами, вырез камеры и нижнюю панель жестов
+        // Account for the status bar, camera cutout, and bottom gesture bar
         if (Build.VERSION.SDK_INT >= 30) {
             rootWrap.setOnApplyWindowInsetsListener { _, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -421,7 +421,7 @@ class MainActivity : Activity() {
             }
         }
         val lRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        lRow1.addView(lBtn("Русский", "ru"))
+        lRow1.addView(lBtn("Russian", "ru"))
         lRow1.addView(spaceW(6))
         lRow1.addView(lBtn("English", "en"))
         wrap.addView(lRow1)

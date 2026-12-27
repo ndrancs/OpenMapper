@@ -15,7 +15,7 @@ object AppPrefs {
     fun setThemeMode(ctx: Context, mode: String) { ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("theme_mode", mode).apply() }
     fun isAmoled(ctx: Context): Boolean = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean("amoled_black", false)
     fun setAmoled(ctx: Context, v: Boolean) { ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putBoolean("amoled_black", v).apply() }
-    fun getLang(ctx: Context): String = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("app_lang", "ru") ?: "ru"
+    fun getLang(ctx: Context): String = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("app_lang", "en") ?: "en"
     fun setLang(ctx: Context, lang: String) { ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("app_lang", lang).apply() }
 }
 

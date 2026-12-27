@@ -1115,7 +1115,7 @@ impl MapperEngine {
                 return Ok(());
             }
 
-            // 1. Экстра-стики (поддержка сочетаний!)
+            // 1. Extra sticks (with combo support)
             let has_es_shift = self.shift_held
                 && self.extra_sticks.iter().any(|e| e.shift && self.chord_ready(&e.triggers, input));
             let has_es_chord = self.extra_sticks.iter().any(|e| {
@@ -1145,7 +1145,7 @@ impl MapperEngine {
                 }
             }
 
-            // 2. Бинды (одиночные + сочетания + мультиточки одновременно или по очереди)
+            // 2. Binds (single, combo, and multi-touch; simultaneous or sequential)
             let has_shift_match = self.shift_held
                 && self.binds.iter().any(|b| b.shift && self.chord_ready(&b.inputs, input));
             let has_chord_bind = self.binds.iter().any(|b| {
@@ -1224,7 +1224,7 @@ impl MapperEngine {
                 }
             }
 
-            // 3. Макросы из TOML
+            // 3. TOML macros
             let has_macro_shift = self.shift_held
                 && self.macros.iter().any(|m| m.shift && self.chord_ready(&m.inputs, input));
             let has_macro_chord = self.macros.iter().any(|m| {

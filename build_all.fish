@@ -15,7 +15,7 @@ cd overlay-app
 ./gradlew assembleDebug
 or exit 1
 
-echo ">>> APK готов: ~/dev/rootmapper/overlay-app/app/build/outputs/apk/debug/app-debug.apk"
+echo ">>> APK ready: ~/dev/rootmapper/overlay-app/app/build/outputs/apk/debug/app-debug.apk"
 if adb get-state >/dev/null 2>&1
     adb install -r app/build/outputs/apk/debug/app-debug.apk
 end
