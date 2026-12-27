@@ -1,22 +1,15 @@
-# OpenMapper
+**English** | [Русский](README.ru.md)
 
-Open-source low-latency Android input mapper with **Root (evdev + uinput)** and **Shizuku** modes, Material You UI, and a floating overlay editor.
+# OpenMapper — Beta 1.0
 
-> **Test Build:** Currently works reliably with **USB / Bluetooth gamepads**. Full keyboard & mouse support is coming soon.
+Open-source Android input mapper (Shizuku + Root evdev/uinput) with Material You overlay editor.
 
-## Features
-- **Root (evdev + uinput)** 10-slot multitouch daemon in Rust + rootless **Shizuku** mode
-- **Material You UI** with System / Light / Dark + Deep Black (AMOLED) toggle
-- **Languages:** Russian, English, Polish, German
-- **Visual Overlay Editor** directly on top of games
-- **MOBA / Brawl Stars Ready:** anti-springback, curve, deadzone, anti-deadzone, smoothing, invert X/Y, cancel key, and **3+ extra sticks** (Hold/Toggle)
-- **Button Chords & Multi-Touch:** combos (BTN_LB+BTN_A) and 2+ simultaneous or sequential taps per button
-- **Touch Cursor Mode:** pointer driven by the right stick
-- **Global & Per-App Profiles:** import/export .toml / .json configs, non-system app picker with system toggle
+> Test Build (Beta 1.0): bugs and breakages are possible.
 
-## Build (Arch Linux / Fish)
-    rustup target add aarch64-unknown-linux-musl
-    ./build_all.fish
+## Requirements
+- Min Android: **Android 10 (API 29)** (12+ for Material You colors, 14+ recommended for Shizuku sticks/mouse)
+- Modes: **Shizuku** (no Root, default on first launch) or **Root** (evdev + uinput)
+- Default on first launch: **Shizuku + Keyboard & Mouse** (choice is saved)
 
 ## License
 MIT License — Copyright (c) 2026 [xnstk](https://github.com/xnstk)
