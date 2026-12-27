@@ -13,6 +13,8 @@ pub enum TriggerInput {
     DpadRight,
     TriggerLeft,
     TriggerRight,
+    WheelUp,
+    WheelDown,
 }
 
 impl TriggerInput {
@@ -24,6 +26,8 @@ impl TriggerInput {
             TriggerInput::DpadRight => "DPAD_RIGHT".into(),
             TriggerInput::TriggerLeft => "TRIGGER_L".into(),
             TriggerInput::TriggerRight => "TRIGGER_R".into(),
+            TriggerInput::WheelUp => "WHEEL_UP".into(),
+            TriggerInput::WheelDown => "WHEEL_DOWN".into(),
             TriggerInput::Key(KeyCode::BTN_SOUTH) => "BTN_A".into(),
             TriggerInput::Key(KeyCode::BTN_EAST) => "BTN_B".into(),
             TriggerInput::Key(KeyCode::BTN_NORTH) => "BTN_X".into(),
@@ -36,6 +40,8 @@ impl TriggerInput {
             TriggerInput::Key(KeyCode::BTN_LEFT) => "LMB".into(),
             TriggerInput::Key(KeyCode::BTN_RIGHT) => "RMB".into(),
             TriggerInput::Key(KeyCode::BTN_MIDDLE) => "MMB".into(),
+            TriggerInput::Key(KeyCode::BTN_SIDE) => "MB4".into(),
+            TriggerInput::Key(KeyCode::BTN_EXTRA) => "MB5".into(),
             TriggerInput::Key(kc) => format!("{:?}", kc),
         }
     }
@@ -49,6 +55,8 @@ pub fn parse_trigger(s: &str) -> Result<TriggerInput> {
         "DPAD_RIGHT" => Ok(TriggerInput::DpadRight),
         "TRIGGER_L" | "LT" | "L2" => Ok(TriggerInput::TriggerLeft),
         "TRIGGER_R" | "RT" | "R2" => Ok(TriggerInput::TriggerRight),
+        "WHEEL_UP" => Ok(TriggerInput::WheelUp),
+        "WHEEL_DOWN" => Ok(TriggerInput::WheelDown),
         "BTN_A" => Ok(TriggerInput::Key(KeyCode::BTN_SOUTH)),
         "BTN_B" => Ok(TriggerInput::Key(KeyCode::BTN_EAST)),
         "BTN_X" => Ok(TriggerInput::Key(KeyCode::BTN_NORTH)),
@@ -61,6 +69,8 @@ pub fn parse_trigger(s: &str) -> Result<TriggerInput> {
         "LMB" => Ok(TriggerInput::Key(KeyCode::BTN_LEFT)),
         "RMB" => Ok(TriggerInput::Key(KeyCode::BTN_RIGHT)),
         "MMB" => Ok(TriggerInput::Key(KeyCode::BTN_MIDDLE)),
+        "MB4" => Ok(TriggerInput::Key(KeyCode::BTN_SIDE)),
+        "MB5" => Ok(TriggerInput::Key(KeyCode::BTN_EXTRA)),
         other => other
             .parse::<KeyCode>()
             .map(TriggerInput::Key)
@@ -72,29 +82,54 @@ pub fn parse_trigger_chord(s: &str) -> Result<Vec<TriggerInput>> {
     let mut out = Vec::new();
     for part in s.split("+") {
         let trimmed = part.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
+        if trimmed.is_empty() { continue; }
         let t = parse_trigger(trimmed)?;
-        if !out.contains(&t) {
-            out.push(t);
-        }
+        if !out.contains(&t) { out.push(t); }
     }
-    if out.is_empty() {
-        return Err(anyhow!("Empty trigger chord"));
-    }
+    if out.is_empty() { return Err(anyhow!("Empty trigger chord")); }
     Ok(out)
 }
 
 pub fn parse_axis(s: &str) -> Result<AbsoluteAxisCode> {
-    s.trim()
-        .parse::<AbsoluteAxisCode>()
-        .map_err(|_| anyhow!("Unknown axis: {s}"))
+    s.trim().parse::<AbsoluteAxisCode>().map_err(|_| anyhow!("Unknown axis: {s}"))
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum InputMode {
+    Gamepad,
+    #[default]
+    Kbm,
+}
+
+impl InputMode {
+    pub fn as_str(&self) -> &str {
+        match self {
+            InputMode::Gamepad => "gamepad",
+            InputMode::Kbm => "kbm",
+        }
+    }
+    pub fn from_str_opt(s: &str) -> Self {
+        if s.eq_ignore_ascii_case("kbm") { InputMode::Kbm } else { InputMode::Gamepad }
+    }
+}
+
+pub fn global_path_for_mode(mode: InputMode) -> String {
+    match mode {
+        InputMode::Gamepad => "/data/local/tmp/profile.toml".into(),
+        InputMode::Kbm => "/data/local/tmp/profile_kbm.toml".into(),
+    }
+}
+
+pub fn app_path_for_mode(dir: &str, mode: InputMode, pkg: &str) -> String {
+    format!("{dir}/{}/{pkg}.toml", mode.as_str())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GeneralConfig {
+    pub input_mode: InputMode,
+    pub kbm_cursor_key: String,
     pub toggle_grab_keys: Vec<String>,
     pub toggle_grab_chord: Vec<String>,
     pub inspect_key: String,
@@ -106,11 +141,14 @@ pub struct GeneralConfig {
     pub orientation_override: Option<u8>,
     pub auto_switch_profiles: bool,
     pub profiles_dir: String,
+    pub layer_inherit: bool,
 }
 
 impl Default for GeneralConfig {
     fn default() -> Self {
         Self {
+            input_mode: InputMode::Kbm,
+            kbm_cursor_key: "KEY_LEFTALT".into(),
             toggle_grab_keys: vec!["KEY_F12".into()],
             toggle_grab_chord: vec!["BTN_SELECT".into(), "BTN_START".into()],
             inspect_key: "KEY_F11".into(),
@@ -122,6 +160,7 @@ impl Default for GeneralConfig {
             orientation_override: None,
             auto_switch_profiles: true,
             profiles_dir: "/data/local/tmp/profiles".into(),
+            layer_inherit: true,
         }
     }
 }
@@ -141,8 +180,12 @@ pub struct LeftStickConfig {
     pub invert_x: bool,
     pub invert_y: bool,
     pub wasd: bool,
+    pub wasd_keys: [String; 4],
     pub walk_key: String,
     pub walk_scale: f32,
+    pub sprint_key: String,
+    pub sprint_scale: f32,
+    pub base_scale: f32,
 }
 
 impl Default for LeftStickConfig {
@@ -160,8 +203,12 @@ impl Default for LeftStickConfig {
             invert_x: false,
             invert_y: false,
             wasd: true,
+            wasd_keys: ["KEY_W".into(), "KEY_A".into(), "KEY_S".into(), "KEY_D".into()],
             walk_key: "KEY_LEFTSHIFT".into(),
             walk_scale: 0.45,
+            sprint_key: "".into(),
+            sprint_scale: 1.0,
+            base_scale: 1.0,
         }
     }
 }
@@ -174,6 +221,12 @@ pub struct MouseAimConfig {
     pub box_radius: f32,
     pub sens_x: f32,
     pub sens_y: f32,
+    pub smoothing: f32,
+    pub accel: f32,
+    pub jitter: i32,
+    pub crosshair: bool,
+    pub invert_x: bool,
+    pub invert_y: bool,
     pub ads_key: String,
     pub ads_mult: f32,
     pub reset_idle_ms: u64,
@@ -187,7 +240,13 @@ impl Default for MouseAimConfig {
             box_radius: 0.26,
             sens_x: 0.0013,
             sens_y: 0.0013,
-            ads_key: "BTN_RIGHT".into(),
+            smoothing: 0.0,
+            accel: 1.0,
+            jitter: 0,
+            crosshair: false,
+            invert_x: false,
+            invert_y: false,
+            ads_key: "RMB".into(),
             ads_mult: 0.6,
             reset_idle_ms: 220,
         }
@@ -334,24 +393,26 @@ pub struct ExtraStickEntry {
     pub shift: bool,
 }
 
-fn default_stick_name() -> String {
-    "Extra".into()
-}
-fn default_stick_target() -> String {
-    "right".into()
-}
-fn default_extra_radius() -> f32 {
-    0.14
-}
-fn default_extra_min_aim() -> f32 {
-    0.38
-}
+fn default_stick_name() -> String { "Extra".into() }
+fn default_stick_target() -> String { "right".into() }
+fn default_extra_radius() -> f32 { 0.14 }
+fn default_extra_min_aim() -> f32 { 0.38 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BindEntry {
     pub input: String,
     #[serde(default)]
+    pub layer: usize,
+    #[serde(default)]
+    pub switch_to_layer: Option<usize>,
+    #[serde(default)]
     pub pos: [f32; 2],
+    #[serde(default)]
+    pub swipe_to: Option<[f32; 2]>,
+    #[serde(default = "default_swipe_ms")]
+    pub swipe_ms: u64,
+    #[serde(default)]
+    pub on_release: bool,
     #[serde(default)]
     pub extra_pos: Vec<[f32; 2]>,
     #[serde(default)]
@@ -370,9 +431,8 @@ pub struct BindEntry {
     pub mode: BindMode,
 }
 
-fn default_seq_delay_ms() -> u64 {
-    45
-}
+fn default_swipe_ms() -> u64 { 120 }
+fn default_seq_delay_ms() -> u64 { 45 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MacroStep {
@@ -383,9 +443,7 @@ pub struct MacroStep {
     pub wait_after_ms: u64,
 }
 
-fn default_hold_ms() -> u64 {
-    40
-}
+fn default_hold_ms() -> u64 { 40 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MacroEntry {
@@ -398,6 +456,8 @@ pub struct MacroEntry {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ProfileConfig {
+    pub name: String,
+    pub description: String,
     pub general: GeneralConfig,
     pub left_stick: LeftStickConfig,
     pub mouse_aim: MouseAimConfig,
@@ -412,12 +472,7 @@ impl ProfileConfig {
     pub fn load_or_default(path: &str) -> Result<Self> {
         if let Ok(raw) = fs::read_to_string(path) {
             let cfg: ProfileConfig = toml::from_str(&raw)?;
-            println!(
-                "[cfg] Loaded profile: {path} ({} binds, {} extra sticks, {} macros)",
-                cfg.binds.len(),
-                cfg.extra_sticks.len(),
-                cfg.macros.len()
-            );
+            println!("[cfg] Loaded profile: {path} ({} binds, mode={:?})", cfg.binds.len(), cfg.general.input_mode);
             Ok(cfg)
         } else {
             println!("[cfg] Profile {path} not found, using built-in defaults");

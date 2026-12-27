@@ -5,25 +5,42 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#60A5FA"
-        android:strokeWidth="3.5"
-        android:pathData="M54,54m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0" />
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="3.2"
+        android:pathData="M54,54m-31,0a31,31 0,1 1,62 0a31,31 0,1 1,-62 0" />
+    <!-- Левая часть: клавиши WASD + курсор мыши -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M31,36h8c1.5,0 2.5,1 2.5,2.5v8c0,1.5 -1,2.5 -2.5,2.5h-8c-1.5,0 -2.5,-1 -2.5,-2.5v-8c0,-1.5 1,-2.5 2.5,-2.5z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M24,52h8c1.5,0 2.5,1 2.5,2.5v7c0,1.5 -1,2.5 -2.5,2.5h-8c-1.5,0 -2.5,-1 -2.5,-2.5v-7c0,-1.5 1,-2.5 2.5,-2.5z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M38,52h8c1.5,0 2.5,1 2.5,2.5v7c0,1.5 -1,2.5 -2.5,2.5h-8c-1.5,0 -2.5,-1 -2.5,-2.5v-7c0,-1.5 1,-2.5 2.5,-2.5z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M36,44l13,7l-5,2.5l3,6l-2.5,1.2l-3,-6l-4.5,3z" />
+    <!-- Разделительная диагональ -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#64748B"
+        android:strokeWidth="2.2"
+        android:pathData="M58,31L49,77" />
+    <!-- Правая часть: геймпад и кнопки -->
     <path
         android:fillColor="#F8FAFC"
-        android:pathData="M34,42h40c7.7,0 14,6.3 14,14v3c0,6.6 -5.4,12 -12,12c-3.8,0 -7.2,-1.8 -9.4,-4.6l-2.6,-3.4h-20l-2.6,3.4c-2.2,2.8 -5.6,4.6 -9.4,4.6c-6.6,0 -12,-5.4 -12,-12v-3c0,-7.7 6.3,-14 14,-14z" />
-    <path
-        android:fillColor="#1E293B"
-        android:pathData="M35,51h4v5h5v4h-5v5h-4v-5h-5v-4h5z" />
+        android:pathData="M58,42h15c7,0 13,5.5 13,13v4c0,6 -4.5,11 -10.5,11c-3.5,0 -6.5,-1.8 -8.5,-4.5l-2.2,-3h-9.8l2,-20.5z" />
     <path
         android:fillColor="#3B82F6"
-        android:pathData="M67,52m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0" />
+        android:pathData="M71,48m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
     <path
         android:fillColor="#22C55E"
-        android:pathData="M73,58m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0" />
+        android:pathData="M76.5,53.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
     <path
         android:fillColor="#F59E0B"
-        android:pathData="M61,58m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0" />
+        android:pathData="M65.5,53.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
     <path
         android:fillColor="#EF4444"
-        android:pathData="M67,64m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0" />
+        android:pathData="M71,59m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
 </vector>

@@ -8,13 +8,15 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
+data class ProfileMeta(val pkg: String, val name: String, val description: String)
+
 object BackendMode {
     private const val PREF = "rm_prefs"
     private const val KEY = "use_shizuku"
-    @Volatile var cachedShizuku = false
+    @Volatile var cachedShizuku = true
 
     fun init(ctx: Context) {
-        cachedShizuku = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean(KEY, false)
+        cachedShizuku = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean(KEY, true)
     }
 
     fun isShizuku(ctx: Context): Boolean {
@@ -48,6 +50,19 @@ object ApiClient {
             code to (stream?.bufferedReader()?.readText() ?: "")
         } finally {
             conn.disconnect()
+        }
+    }
+
+    fun setInputMode(ctx: Context, mode: String, cb: (() -> Unit)? = null) {
+        if (BackendMode.isShizuku(ctx)) {
+            ShizukuEngine.setInputMode(mode)
+            cb?.invoke()
+            return
+        }
+        thread {
+            val path = if (mode == "kbm") "/input_mode/kbm" else "/input_mode/gamepad"
+            try { request("POST", path) } catch (_: Exception) {}
+            cb?.invoke()
         }
     }
 
@@ -87,21 +102,29 @@ object ApiClient {
         }
     }
 
-    fun getProfileForPkg(ctx: Context, pkg: String?, cb: (JSONObject?) -> Unit) {
+    fun getProfileForPkg(ctx: Context, pkg: String?, mode: String = AppPrefs.getInputMode(ctx), cb: (JSONObject?) -> Unit) {
         if (BackendMode.cachedShizuku) {
             ShizukuEngine.init(ctx)
-            cb(ShizukuEngine.getProfileForPkg(pkg))
+            cb(ShizukuEngine.getProfileForPkg(pkg, mode))
             return
         }
         thread {
-            val path = if (!pkg.isNullOrBlank()) "/profile?pkg=$pkg" else "/profile"
+            val path = if (!pkg.isNullOrBlank()) "/profile?mode=$mode&pkg=$pkg" else "/profile?mode=$mode"
             val apiRes = try {
                 val (c, t) = request("GET", path)
-                if (c == 200) JSONObject(t) else null
+                if (c == 200) JSONObject(t)
+                else if (c == 404 && !pkg.isNullOrBlank()) {
+                    val (c2, t2) = request("GET", "/profile?mode=$mode")
+                    if (c2 == 200) JSONObject(t2) else null
+                } else null
             } catch (_: Exception) { null }
             if (apiRes != null) { cb(apiRes); return@thread }
             val suRes = runCatching {
-                val file = if (!pkg.isNullOrBlank()) "/data/local/tmp/profiles/$pkg.toml" else "/data/local/tmp/profile.toml"
+                val file = if (!pkg.isNullOrBlank()) {
+                    "/data/local/tmp/profiles/$mode/$pkg.toml"
+                } else {
+                    if (mode == "kbm") "/data/local/tmp/profile_kbm.toml" else "/data/local/tmp/profile.toml"
+                }
                 val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "cat $file 2>/dev/null"))
                 val txt = p.inputStream.bufferedReader().readText()
                 p.waitFor()
@@ -111,13 +134,13 @@ object ApiClient {
         }
     }
 
-    fun saveProfile(profile: JSONObject, pkg: String?, cb: (Boolean) -> Unit) {
+    fun saveProfile(profile: JSONObject, pkg: String?, mode: String = "gamepad", cb: (Boolean) -> Unit) {
         if (BackendMode.cachedShizuku) {
-            cb(ShizukuEngine.saveAndApplyProfile(profile, pkg))
+            cb(ShizukuEngine.saveAndApplyProfile(profile, pkg, mode))
             return
         }
         thread {
-            val path = if (!pkg.isNullOrBlank()) "/profile?pkg=$pkg" else "/profile?global=1"
+            val path = if (!pkg.isNullOrBlank()) "/profile?mode=$mode&pkg=$pkg" else "/profile?mode=$mode&global=1"
             val ok = try {
                 val (c, _) = request("POST", path, profile.toString())
                 c == 200
@@ -126,49 +149,81 @@ object ApiClient {
         }
     }
 
-    fun importProfileText(ctx: Context, rawText: String, pkg: String?, cb: (Boolean) -> Unit) {
+    fun importProfileText(ctx: Context, rawText: String, pkg: String?, mode: String = AppPrefs.getInputMode(ctx), cb: (Boolean) -> Unit) {
         val json = runCatching { SimpleTomlParser.parseToProfileJson(rawText) }.getOrNull()
         if (json == null) { cb(false); return }
+        val gen = json.optJSONObject("general") ?: JSONObject().also { json.put("general", it) }
+        gen.put("input_mode", mode)
+
         if (BackendMode.cachedShizuku) {
             ShizukuEngine.init(ctx)
-            cb(ShizukuEngine.saveAndApplyProfile(json, pkg))
+            cb(ShizukuEngine.saveAndApplyProfile(json, pkg, mode))
             return
         }
         thread {
-            val path = if (!pkg.isNullOrBlank()) "/profile?pkg=$pkg" else "/profile?global=1"
+            val path = if (!pkg.isNullOrBlank()) "/profile?mode=$mode&pkg=$pkg" else "/profile?mode=$mode&global=1"
             val okApi = try {
                 val (c, _) = request("POST", path, json.toString())
                 c == 200
             } catch (_: Exception) { false }
             if (okApi) { cb(true); return@thread }
-
-            // Fallback если демон сейчас остановлен: если исходник TOML — пишем напрямую через su
             if (!rawText.trim().startsWith("{")) {
                 val okSu = runCatching {
                     val tmp = File(ctx.cacheDir, "import_prof.toml")
                     tmp.writeText(rawText)
-                    val dst = if (!pkg.isNullOrBlank()) "/data/local/tmp/profiles/$pkg.toml" else "/data/local/tmp/profile.toml"
+                    val dst = if (!pkg.isNullOrBlank()) {
+                        "/data/local/tmp/profiles/$mode/$pkg.toml"
+                    } else {
+                        if (mode == "kbm") "/data/local/tmp/profile_kbm.toml" else "/data/local/tmp/profile.toml"
+                    }
                     val p = Runtime.getRuntime().exec(arrayOf(
-                        "su", "-c", "mkdir -p /data/local/tmp/profiles && cp ${tmp.absolutePath} $dst && chmod 644 $dst && rm -f ${tmp.absolutePath}"
+                        "su", "-c", "mkdir -p /data/local/tmp/profiles/$mode && cp ${tmp.absolutePath} $dst && chmod 644 $dst && rm -f ${tmp.absolutePath}"
                     ))
                     p.waitFor() == 0
                 }.getOrDefault(false)
                 cb(okSu)
-            } else {
-                cb(false)
+            } else { cb(false) }
+        }
+    }
+
+
+    fun listCustomProfilesMeta(ctx: Context, mode: String = AppPrefs.getInputMode(ctx), cb: (List<ProfileMeta>) -> Unit) {
+        if (BackendMode.cachedShizuku) {
+            ShizukuEngine.init(ctx)
+            cb(ShizukuEngine.listCustomProfilesMeta(mode))
+            return
+        }
+        thread {
+            val apiRes = try {
+                val (c, t) = request("GET", "/profiles_meta?mode=$mode")
+                if (c == 200) {
+                    val arr = JSONArray(t)
+                    (0 until arr.length()).map { i ->
+                        val o = arr.getJSONObject(i)
+                        ProfileMeta(
+                            o.optString("pkg"),
+                            o.optString("name", ""),
+                            o.optString("description", "")
+                        )
+                    }
+                } else null
+            } catch (_: Exception) { null }
+            if (apiRes != null) { cb(apiRes); return@thread }
+            listCustomPackages(ctx, mode) { pkgs ->
+                cb(pkgs.map { ProfileMeta(it, "", "") })
             }
         }
     }
 
-    fun listCustomPackages(ctx: Context, cb: (List<String>) -> Unit) {
+    fun listCustomPackages(ctx: Context, mode: String = AppPrefs.getInputMode(ctx), cb: (List<String>) -> Unit) {
         if (BackendMode.cachedShizuku) {
             ShizukuEngine.init(ctx)
-            cb(ShizukuEngine.listCustomPackages())
+            cb(ShizukuEngine.listCustomPackages(mode))
             return
         }
         thread {
             val apiList = try {
-                val (c, t) = request("GET", "/profiles")
+                val (c, t) = request("GET", "/profiles?mode=$mode")
                 if (c == 200) {
                     val arr = JSONArray(t)
                     (0 until arr.length()).map { arr.getString(it) }
@@ -177,29 +232,34 @@ object ApiClient {
             if (apiList != null) { cb(apiList); return@thread }
 
             val suList = runCatching {
-                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "ls /data/local/tmp/profiles 2>/dev/null"))
+                val cmd = if (mode == "gamepad") {
+                    "ls /data/local/tmp/profiles/gamepad 2>/dev/null; ls -p /data/local/tmp/profiles 2>/dev/null | grep -v /"
+                } else {
+                    "ls /data/local/tmp/profiles/kbm 2>/dev/null"
+                }
+                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
                 val txt = p.inputStream.bufferedReader().readText()
                 p.waitFor()
-                txt.lines().map { it.trim() }.filter { it.endsWith(".toml") }.map { it.removeSuffix(".toml") }.sorted()
+                txt.lines().map { it.trim() }.filter { it.endsWith(".toml") }.map { it.removeSuffix(".toml") }.distinct().sorted()
             }.getOrDefault(emptyList())
             cb(suList)
         }
     }
 
-    fun deleteCustomPackage(pkg: String, cb: (Boolean) -> Unit) {
+    fun deleteCustomPackage(pkg: String, mode: String, cb: (Boolean) -> Unit) {
         if (BackendMode.cachedShizuku) {
-            cb(ShizukuEngine.deleteProfileForPkg(pkg))
+            cb(ShizukuEngine.deleteProfileForPkg(pkg, mode))
             return
         }
         thread {
             val okApi = try {
-                val (c, _) = request("DELETE", "/profile?pkg=$pkg")
+                val (c, _) = request("DELETE", "/profile?mode=$mode&pkg=$pkg")
                 c == 200
             } catch (_: Exception) { false }
             if (okApi) { cb(true); return@thread }
-
             val okSu = runCatching {
-                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "rm -f /data/local/tmp/profiles/$pkg.toml"))
+                val extra = if (mode == "gamepad") " /data/local/tmp/profiles/$pkg.toml" else ""
+                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "rm -f /data/local/tmp/profiles/$mode/$pkg.toml$extra"))
                 p.waitFor() == 0
             }.getOrDefault(false)
             cb(okSu)

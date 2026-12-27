@@ -13,6 +13,9 @@ class ShizukuAccessibilityService : AccessibilityService() {
         @Volatile var instance: ShizukuAccessibilityService? = null
     }
 
+    private var lastMouseX = -1f
+    private var lastMouseY = -1f
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -71,6 +74,24 @@ class ShizukuAccessibilityService : AccessibilityService() {
             val hx = event.getAxisValue(MotionEvent.AXIS_HAT_X)
             val hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
             ShizukuEngine.onStickAxis(lx, ly, rx, ry, lt, rt, hx, hy)
+        } else if ((src and InputDevice.SOURCE_MOUSE) != 0) {
+            val relX = event.getAxisValue(MotionEvent.AXIS_RELATIVE_X)
+            val relY = event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y)
+            if (relX != 0f || relY != 0f) {
+                ShizukuEngine.onMouseMotion(relX, relY)
+            } else {
+                val x = event.x
+                val y = event.y
+                if (lastMouseX >= 0f && lastMouseY >= 0f) {
+                    val dx = x - lastMouseX
+                    val dy = y - lastMouseY
+                    if (dx != 0f || dy != 0f) ShizukuEngine.onMouseMotion(dx, dy)
+                }
+                lastMouseX = x
+                lastMouseY = y
+            }
+            val vscroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+            if (vscroll != 0f) ShizukuEngine.onMouseWheel(vscroll)
         }
     }
 
@@ -95,6 +116,11 @@ class ShizukuAccessibilityService : AccessibilityService() {
             KeyEvent.KEYCODE_DPAD_RIGHT -> "DPAD_RIGHT"
             KeyEvent.KEYCODE_SPACE -> "KEY_SPACE"
             KeyEvent.KEYCODE_SHIFT_LEFT -> "KEY_LEFTSHIFT"
+            KeyEvent.KEYCODE_SHIFT_RIGHT -> "KEY_RIGHTSHIFT"
+            KeyEvent.KEYCODE_ALT_LEFT -> "KEY_LEFTALT"
+            KeyEvent.KEYCODE_ALT_RIGHT -> "KEY_RIGHTALT"
+            KeyEvent.KEYCODE_CTRL_LEFT -> "KEY_LEFTCTRL"
+            KeyEvent.KEYCODE_CTRL_RIGHT -> "KEY_RIGHTCTRL"
             KeyEvent.KEYCODE_F11 -> "KEY_F11"
             KeyEvent.KEYCODE_F12 -> "KEY_F12"
             else -> {
