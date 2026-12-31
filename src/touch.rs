@@ -41,7 +41,7 @@ impl TouchScreen {
             ))?
             .with_absolute_axis(&UinputAbsSetup::new(
                 AbsoluteAxisCode::ABS_MT_TRACKING_ID,
-                AbsInfo::new(0, 0, 65535, 0, 0, 0),
+                AbsInfo::new(-1, -1, 65535, 0, 0, 0),
             ))?
             .with_absolute_axis(&UinputAbsSetup::new(
                 AbsoluteAxisCode::ABS_MT_POSITION_X,

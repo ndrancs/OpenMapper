@@ -2,6 +2,7 @@ mod api;
 mod config;
 mod cursor;
 mod engine;
+mod passthrough;
 mod touch;
 
 use std::{
@@ -24,6 +25,7 @@ use tokio::sync::{mpsc, watch, Mutex};
 use api::{spawn_http_server, ApiCommand, ApiState, ApiStatus, CursorStatus, LastInputInfo};
 use config::{app_path_for_mode, global_path_for_mode, InputMode, ProfileConfig};
 use engine::{MacroMsg, MapperEngine};
+use passthrough::PassthroughKeyboard;
 use touch::TouchScreen;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -198,6 +200,7 @@ async fn main() -> Result<()> {
 
     let (w, h) = detect_screen_size();
     let mut touch = TouchScreen::new(w, h)?;
+    let mut passthrough_kb = PassthroughKeyboard::new().ok();
     let orientation = Arc::new(AtomicU8::new(orient_override.unwrap_or(0)));
     touch.orientation = orientation.load(Ordering::Relaxed);
 
@@ -358,9 +361,15 @@ async fn main() -> Result<()> {
             Some(msg) = rx.recv() => {
                 match msg {
                     EngineMsg::Key { code, pressed } => {
-                        if let Ok(Some(new_grab)) = engine.on_key(code, pressed, &mut touch) {
-                            let _ = grab_tx.send(new_grab);
-                            api_state.lock().await.status.grab = new_grab;
+                        if let Ok(res) = engine.on_key(code, pressed, &mut touch) {
+                            if let Some(new_grab) = res.toggle_grab {
+                                let _ = grab_tx.send(new_grab);
+                                api_state.lock().await.status.grab = new_grab;
+                            } else if !res.consumed {
+                                if let Some(pkb) = &mut passthrough_kb {
+                                    let _ = pkb.send_key(code, pressed);
+                                }
+                            }
                         }
                     }
                     EngineMsg::MouseMove { dx, dy } => { let _ = engine.on_mouse_move(dx, dy, &mut touch); }

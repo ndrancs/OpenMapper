@@ -17,6 +17,11 @@ use crate::{
     touch::TouchScreen,
 };
 
+pub struct KeyResult {
+    pub toggle_grab: Option<bool>,
+    pub consumed: bool,
+}
+
 #[derive(Debug)]
 pub enum MacroMsg {
     Touch { tag: u64, pos: [f32; 2], down: bool },
@@ -532,7 +537,7 @@ impl MapperEngine {
         Ok(())
     }
 
-    pub fn on_key(&mut self, code: KeyCode, pressed: bool, touch: &mut TouchScreen) -> Result<Option<bool>> {
+    pub fn on_key(&mut self, code: KeyCode, pressed: bool, touch: &mut TouchScreen) -> Result<KeyResult> {
         if self.inspect { println!("[inspect] KEY {:?} -> {}", code, if pressed { "DOWN" } else { "UP" }); }
 
         if pressed {
@@ -546,7 +551,7 @@ impl MapperEngine {
         if pressed && code == self.inspect_key {
             self.inspect = !self.inspect;
             println!("[*] Inspect mode: {}", if self.inspect { "ON" } else { "OFF" });
-            return Ok(None);
+            return Ok(KeyResult { toggle_grab: None, consumed: true });
         }
 
         let single_toggle = pressed && self.toggle_grab_keys.contains(&code);
@@ -561,41 +566,43 @@ impl MapperEngine {
             self.grab_enabled = !self.grab_enabled;
             if !self.grab_enabled { self.clear_all(touch)?; }
             println!("[*] Grab: {}", if self.grab_enabled { "ON" } else { "OFF" });
-            return Ok(Some(self.grab_enabled));
+            return Ok(KeyResult { toggle_grab: Some(self.grab_enabled), consumed: true });
         }
 
-        if !self.grab_enabled || self.editor_mode { return Ok(None); }
+        if !self.grab_enabled || self.editor_mode {
+            return Ok(KeyResult { toggle_grab: None, consumed: false });
+        }
 
         let trig = TriggerInput::Key(code);
         let is_kbm = self.cfg.general.input_mode == InputMode::Kbm;
+        let mut consumed = false;
 
         if is_kbm {
-            if pressed && self.kbm_cursor_trig == Some(trig) {
-                self.toggle_cursor_mode(touch)?;
-                return Ok(None);
+            if self.kbm_cursor_trig == Some(trig) {
+                if pressed { self.toggle_cursor_mode(touch)?; }
+                return Ok(KeyResult { toggle_grab: None, consumed: true });
             }
             if self.cursor_active && self.handle_cursor_button(trig, pressed, touch)? {
-                return Ok(None);
+                return Ok(KeyResult { toggle_grab: None, consumed: true });
             }
-            if self.walk_trig == Some(trig) { self.walk_held = pressed; let _ = self.update_left_stick(touch); }
-            if self.sprint_trig == Some(trig) { self.sprint_held = pressed; let _ = self.update_left_stick(touch); }
-            if self.ads_trig == Some(trig) { self.ads_held = pressed; }
+            if self.walk_trig == Some(trig) { self.walk_held = pressed; let _ = self.update_left_stick(touch); consumed = true; }
+            if self.sprint_trig == Some(trig) { self.sprint_held = pressed; let _ = self.update_left_stick(touch); consumed = true; }
+            if self.ads_trig == Some(trig) { self.ads_held = pressed; consumed = true; }
 
             if self.cfg.left_stick.enabled && self.cfg.left_stick.wasd {
                 let mut changed = false;
                 for i in 0..4 {
-                    if self.move_keys[i] == trig { self.move_held[i] = pressed; changed = true; }
+                    if self.move_keys[i] == trig { self.move_held[i] = pressed; changed = true; consumed = true; }
                 }
                 if changed { self.update_left_stick(touch)?; }
             }
         } else {
-            if pressed && self.cursor_toggle_trig == Some(trig) {
-                self.toggle_cursor_mode(touch)?;
-                return Ok(None);
+            if self.cursor_toggle_trig == Some(trig) {
+                if pressed { self.toggle_cursor_mode(touch)?; }
+                return Ok(KeyResult { toggle_grab: None, consumed: true });
             }
-            if self.cursor_active {
-                let _ = self.handle_cursor_button(trig, pressed, touch)?;
-                return Ok(None);
+            if self.cursor_active && self.handle_cursor_button(trig, pressed, touch)? {
+                return Ok(KeyResult { toggle_grab: None, consumed: true });
             }
             if pressed && self.rs_cancel_trig == Some(trig) && self.rs_slot.is_some() {
                 if let Some(slot) = self.rs_slot.take() {
@@ -605,13 +612,13 @@ impl MapperEngine {
                     self.rs_canceled = true;
                     self.rs_aim_history.clear();
                 }
-                return Ok(None);
+                return Ok(KeyResult { toggle_grab: None, consumed: true });
             }
         }
 
-        if code == self.shift_key { self.shift_held = pressed; }
-        self.handle_trigger(trig, pressed, touch)?;
-        Ok(None)
+        if code == self.shift_key { self.shift_held = pressed; consumed = true; }
+        if self.handle_trigger(trig, pressed, touch)? { consumed = true; }
+        Ok(KeyResult { toggle_grab: None, consumed })
     }
 
     pub fn on_mouse_move(&mut self, dx: i32, dy: i32, touch: &mut TouchScreen) -> Result<()> {
@@ -1155,9 +1162,10 @@ impl MapperEngine {
         out
     }
 
-    fn handle_trigger(&mut self, input: TriggerInput, pressed: bool, touch: &mut TouchScreen) -> Result<()> {
+    fn handle_trigger(&mut self, input: TriggerInput, pressed: bool, touch: &mut TouchScreen) -> Result<bool> {
+        let mut used = false;
         if pressed {
-            if !self.held_triggers.insert(input) { return Ok(()); }
+            if !self.held_triggers.insert(input) { return Ok(false); }
 
             // 0. Переключатели слоёв (работают из любого слоя; повтор на активном слое -> в 0, на другой -> в нужный слой)
             let has_sw_chord = self.binds.iter().any(|b| b.switch_to_layer.is_some() && b.inputs.len() > 1 && self.chord_ready(&b.inputs, input));
@@ -1182,7 +1190,7 @@ impl MapperEngine {
                     self.active_layer = if self.active_layer == target { 0 } else { target };
                 }
                 println!("[*] Active layer -> {}", self.active_layer);
-                return Ok(());
+                return Ok(true);
             }
 
             // 1. 3-й и доп. стики геймпада (работают независимо от слоёв)
@@ -1191,6 +1199,7 @@ impl MapperEngine {
                 let has_es_chord = self.extra_sticks.iter().any(|e| e.shift == has_es_shift && e.triggers.len() > 1 && self.chord_ready(&e.triggers, input));
                 for (idx, es) in self.extra_sticks.iter().enumerate() {
                     if es.shift == has_es_shift && self.chord_ready(&es.triggers, input) && (es.triggers.len() > 1 || !has_es_chord) {
+                        used = true;
                         if es.target_left {
                             if let Some(s) = self.ls_slot.take() { touch.free_slot(s)?; }
                             if es.mode == BindMode::Toggle { self.toggled_extra_left = if self.toggled_extra_left == Some(idx) { None } else { Some(idx) }; }
@@ -1212,12 +1221,13 @@ impl MapperEngine {
                     matched = self.collect_layer_matches(0, input);
                 }
             }
-            for idx in matched { self.execute_bind(idx, true, touch)?; }
+            for idx in matched { used = true; self.execute_bind(idx, true, touch)?; }
 
             let has_macro_shift = self.shift_held && self.macros.iter().any(|m| m.shift && self.chord_ready(&m.inputs, input));
             let has_macro_chord = self.macros.iter().any(|m| m.shift == has_macro_shift && m.inputs.len() > 1 && self.chord_ready(&m.inputs, input));
             for m in &self.macros {
                 if m.shift == has_macro_shift && self.chord_ready(&m.inputs, input) && (m.inputs.len() > 1 || !has_macro_chord) {
+                    used = true;
                     let tag = self.next_macro_tag;
                     self.next_macro_tag = self.next_macro_tag.wrapping_add(1).max(1);
                     let steps = m.steps.clone();
@@ -1239,6 +1249,7 @@ impl MapperEngine {
                     self.active_layer = prev_layer;
                     self.layer_hold_origin = None;
                     println!("[*] Active layer -> {}", self.active_layer);
+                    used = true;
                 }
             }
             let mut rel_matched = Vec::new();
@@ -1254,7 +1265,7 @@ impl MapperEngine {
                     }
                 }
             }
-            for idx in rel_matched { self.execute_bind(idx, false, touch)?; }
+            for idx in rel_matched { used = true; self.execute_bind(idx, false, touch)?; }
 
             self.held_triggers.remove(&input);
             if let Some(idx) = self.held_extra_right {
@@ -1276,11 +1287,12 @@ impl MapperEngine {
                 .map(|(idx, _)| *idx)
                 .collect();
             for idx in to_remove {
+                used = true;
                 if let Some(ab) = self.active_binds.remove(&idx) {
                     for slot in ab.slots { touch.free_slot(slot)?; }
                 }
             }
         }
-        Ok(())
+        Ok(used)
     }
 }

@@ -1,10 +1,10 @@
 **English** | [Русский](README.ru.md)
 
-# OpenMapper — Beta 1.0
+# OpenMapper — Beta 1.1
 
 Open-source Android input mapper (Shizuku + Root evdev/uinput) with Material You overlay editor.
 
-> Test Build (Beta 1.0): bugs and breakages are possible.
+> Test Build (Beta 1.1): bugs and breakages are possible.
 
 ## Architecture
 - Root Mode: Linux Kernel evdev exclusive capture (EVIOCGRAB) + uinput Type-B multitouch (< 0.5 ms latency).

@@ -11,8 +11,8 @@ android {
         applicationId = "com.rootmapper.overlay"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "Beta 1.0"
+        versionCode = 3
+        versionName = "Beta 1.1"
     }
 
     buildFeatures {

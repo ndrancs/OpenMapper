@@ -108,12 +108,14 @@ object ShizukuEngine {
     )
     private val activeBinds = HashMap<Int, ActiveBind>()
 
+    private fun notifyAcc() { ShizukuAccessibilityService.instance?.syncInputFilters() }
+
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            injector = IShizukuInjector.Stub.asInterface(service)
+            injector = IShizukuInjector.Stub.asInterface(service); notifyAcc()
         }
         override fun onServiceDisconnected(name: ComponentName?) {
-            injector = null
+            injector = null; notifyAcc()
         }
     }
 
@@ -142,6 +144,7 @@ object ShizukuEngine {
     fun setInputMode(mode: String) {
         currentInputMode = mode
         loadProfileFor(currentPkg, mode)
+        notifyAcc()
     }
 
     fun isShizukuReady(): Boolean {
@@ -276,6 +279,7 @@ object ShizukuEngine {
 
     fun updateEditorMode(on: Boolean) {
         synchronized(lock) { editorMode = on; if (on) clearAllLocked() }
+        notifyAcc()
     }
 
     fun isConsumingInput(): Boolean = injector != null && grabEnabled && !editorMode
@@ -375,21 +379,23 @@ object ShizukuEngine {
             if ((pressed && grabSingle) || (pressed && chordList.isNotEmpty() && chordList.contains(name) && chordList.all { heldTriggers.contains(it) })) {
                 grabEnabled = !grabEnabled
                 if (!grabEnabled) clearAllLocked()
+                notifyAcc()
                 return true
             }
             if (!grabEnabled || editorMode || injector == null) return false
 
+            var consumed = false
             val isKbm = currentInputMode == "kbm"
             if (isKbm) {
                 val kbmCursor = gen?.optString("kbm_cursor_key", "KEY_LEFTALT") ?: "KEY_LEFTALT"
-                if (pressed && kbmCursor == name) { toggleCursorLocked(); return true }
-                if (cursorActive) { handleCursorBtnLocked(name, pressed, isKbm = true); return true }
+                if (kbmCursor == name) { if (pressed) toggleCursorLocked(); return true }
+                if (cursorActive && handleCursorBtnLocked(name, pressed, isKbm = true)) return true
                 val lsCfg = profile.optJSONObject("left_stick")
-                if (name == (lsCfg?.optString("walk_key", "KEY_LEFTSHIFT") ?: "KEY_LEFTSHIFT")) { walkHeld = pressed; updateLeftStickLocked() }
+                if (name == (lsCfg?.optString("walk_key", "KEY_LEFTSHIFT") ?: "KEY_LEFTSHIFT")) { walkHeld = pressed; updateLeftStickLocked(); consumed = true }
                 val sk = lsCfg?.optString("sprint_key", "") ?: ""
-                if (sk.isNotEmpty() && name == sk) { sprintHeld = pressed; updateLeftStickLocked() }
+                if (sk.isNotEmpty() && name == sk) { sprintHeld = pressed; updateLeftStickLocked(); consumed = true }
                 val maCfg = profile.optJSONObject("mouse_aim")
-                if (name == (maCfg?.optString("ads_key", "RMB") ?: "RMB")) adsHeld = pressed
+                if (name == (maCfg?.optString("ads_key", "RMB") ?: "RMB")) { adsHeld = pressed; consumed = true }
 
                 if (lsCfg?.optBoolean("enabled", true) == true && lsCfg.optBoolean("wasd", true)) {
                     val wk = lsCfg.optJSONArray("wasd_keys")
@@ -404,14 +410,14 @@ object ShizukuEngine {
                         k2 -> { moveHeld[2] = pressed; ch = true }
                         k3 -> { moveHeld[3] = pressed; ch = true }
                     }
-                    if (ch) updateLeftStickLocked()
+                    if (ch) { updateLeftStickLocked(); consumed = true }
                 }
             } else {
                 val curCfg = profile.optJSONObject("cursor")
-                if (curCfg?.optBoolean("enabled", true) == true && pressed && curCfg.optString("toggle_key", "R3") == name) {
-                    toggleCursorLocked(); return true
+                if (curCfg?.optBoolean("enabled", true) == true && curCfg.optString("toggle_key", "R3") == name) {
+                    if (pressed) toggleCursorLocked(); return true
                 }
-                if (cursorActive) { handleCursorBtnLocked(name, pressed, isKbm = false); return true }
+                if (cursorActive && handleCursorBtnLocked(name, pressed, isKbm = false)) return true
                 val rsCfg = profile.optJSONObject("right_stick_cam")
                 if (pressed && rsCfg?.optString("cancel_key", "BTN_B") == name && rsSlot != null) {
                     val s = rsSlot!!; rsSlot = null
@@ -422,9 +428,9 @@ object ShizukuEngine {
             }
 
             val shiftKey = gen?.optString("shift_key", "BTN_LB") ?: "BTN_LB"
-            if (name == shiftKey) shiftHeld = pressed
-            handleTriggerLocked(name, pressed)
-            return true
+            if (name == shiftKey) { shiftHeld = pressed; consumed = true }
+            if (handleTriggerLocked(name, pressed)) consumed = true
+            return consumed
         }
     }
 
@@ -526,7 +532,7 @@ object ShizukuEngine {
         } else { cursorSlot?.let { freeSlot(it); cursorSlot = null }; scrollSlot?.let { freeSlot(it); scrollSlot = null } }
     }
 
-    private fun handleCursorBtnLocked(name: String, pressed: Boolean, isKbm: Boolean) {
+    private fun handleCursorBtnLocked(name: String, pressed: Boolean, isKbm: Boolean): Boolean {
         val isLeft = if (isKbm) name == "LMB" else {
             val cur = profile.optJSONObject("cursor"); name == cur?.optString("click_key", "BTN_A") || name == cur?.optString("alt_click_key", "TRIGGER_R")
         }
@@ -534,10 +540,12 @@ object ShizukuEngine {
         if (isLeft) {
             if (pressed) { if (cursorSlot == null) allocSlot()?.let { cursorSlot = it; touchNorm(it, cursorX, cursorY) } }
             else { cursorSlot?.let { freeSlot(it); cursorSlot = null } }
-        } else if (isRight && pressed) {
-            injector?.injectKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN)
-            injector?.injectKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP)
+            return true
+        } else if (isRight) {
+            if (pressed) { injector?.injectKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN); injector?.injectKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP) }
+            return true
         }
+        return false
     }
 
     private fun shapeStick(x: Float, y: Float, dz: Float, adz: Float, curve: Float): Pair<Float, Float> {
@@ -799,7 +807,8 @@ object ShizukuEngine {
         return parsed.filter { !it.second.optBoolean("on_release", false) && it.second.optBoolean("shift", false) == hasShift && chordReady(it.third, input) && (it.third.size > 1 || !hasChord) }
     }
 
-    private fun handleTriggerLocked(input: String, pressed: Boolean) {
+    private fun handleTriggerLocked(input: String, pressed: Boolean): Boolean {
+        var used = false
         val extras = profile.optJSONArray("extra_sticks")
         val binds = profile.optJSONArray("binds")
         if (pressed) {
@@ -820,7 +829,7 @@ object ShizukuEngine {
                         layerHoldOrigin = null
                         activeLayer = if (activeLayer == target) 0 else target
                     }
-                    return
+                    return true
                 }
             }
 
@@ -831,7 +840,7 @@ object ShizukuEngine {
                 val hasChord = parsed.any { it.second.optBoolean("shift", false) == hasShift && it.third.size > 1 && chordReady(it.third, input) }
                 for ((idx, es, trigs) in parsed) {
                     if (es.optBoolean("shift", false) == hasShift && chordReady(trigs, input) && (trigs.size > 1 || !hasChord)) {
-                        val left = es.optString("target", "right") == "left"; val toggle = es.optString("mode", "hold") == "toggle"
+                        used = true; val left = es.optString("target", "right") == "left"; val toggle = es.optString("mode", "hold") == "toggle"
                         if (left) { lsSlot?.let { freeSlot(it); lsSlot = null }; if (toggle) toggledExtraLeft = if (toggledExtraLeft == idx) null else idx else heldExtraLeft = idx }
                         else { rsSlot?.let { freeSlot(it); rsSlot = null; rsHistory.clear() }; if (toggle) toggledExtraRight = if (toggledExtraRight == idx) null else idx else heldExtraRight = idx }
                     }
@@ -849,7 +858,7 @@ object ShizukuEngine {
                     }
                     if (!hasAnyOnCur) matched = collectLayerBinds(binds, 0, input)
                 }
-                for ((idx, b, inputs) in matched) executeBindLocked(idx, b, inputs)
+                for ((idx, b, inputs) in matched) { used = true; executeBindLocked(idx, b, inputs) }
             }
         } else {
             layerHoldOrigin?.let { (prevLayer, holdInputs) ->
@@ -857,6 +866,7 @@ object ShizukuEngine {
                     releaseLayerBindsLocked()
                     activeLayer = prevLayer
                     layerHoldOrigin = null
+                    used = true
                 }
             }
             if (binds != null) {
@@ -866,7 +876,7 @@ object ShizukuEngine {
                     val b = binds.optJSONObject(i) ?: continue
                     if (b.optInt("switch_to_layer", -1) < 0 && b.optInt("layer", 0) == activeLayer && b.optBoolean("on_release", false)) {
                         val inputs = parseChord(b.optString("input", ""))
-                        if (chordReady(inputs, input)) { executeBindLocked(i, b, inputs); relFired = true }
+                        if (chordReady(inputs, input)) { used = true; executeBindLocked(i, b, inputs); relFired = true }
                     }
                 }
                 if (!relFired && activeLayer > 0 && inherit) {
@@ -874,7 +884,7 @@ object ShizukuEngine {
                         val b = binds.optJSONObject(i) ?: continue
                         if (b.optInt("switch_to_layer", -1) < 0 && b.optInt("layer", 0) == 0 && b.optBoolean("on_release", false)) {
                             val inputs = parseChord(b.optString("input", ""))
-                            if (chordReady(inputs, input)) executeBindLocked(i, b, inputs)
+                            if (chordReady(inputs, input)) { used = true; executeBindLocked(i, b, inputs) }
                         }
                     }
                 }
@@ -884,8 +894,9 @@ object ShizukuEngine {
                 heldExtraLeft?.let { idx -> if (parseChord(extras.optJSONObject(idx)?.optString("trigger", "") ?: "").contains(input)) { lsSlot?.let { freeSlot(it); lsSlot = null }; heldExtraLeft = null } }
             }
             val toRm = activeBinds.filter { (_, ab) -> ab.mode == "hold" && ab.inputs.contains(input) }.keys.toList()
-            for (k in toRm) activeBinds.remove(k)?.slots?.forEach { freeSlot(it) }
+            for (k in toRm) { used = true; activeBinds.remove(k)?.slots?.forEach { freeSlot(it) } }
         }
+        return used
     }
 
     private fun defaultProfileJson(mode: String): JSONObject {

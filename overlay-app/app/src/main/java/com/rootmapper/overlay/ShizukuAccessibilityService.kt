@@ -1,7 +1,10 @@
 package com.rootmapper.overlay
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -13,6 +16,8 @@ class ShizukuAccessibilityService : AccessibilityService() {
         @Volatile var instance: ShizukuAccessibilityService? = null
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+    private val consumedKeys = HashSet<Int>()
     private var lastMouseX = -1f
     private var lastMouseY = -1f
 
@@ -20,18 +25,34 @@ class ShizukuAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         ShizukuEngine.init(this)
-        if (Build.VERSION.SDK_INT >= 34) {
-            runCatching {
-                val info = serviceInfo
-                info.motionEventSources = InputDevice.SOURCE_JOYSTICK or InputDevice.SOURCE_DPAD or InputDevice.SOURCE_MOUSE
-                serviceInfo = info
-            }
-        }
+        syncInputFilters()
     }
 
     override fun onDestroy() {
         instance = null
         super.onDestroy()
+    }
+
+    fun syncInputFilters() {
+        handler.post {
+            runCatching {
+                val info = serviceInfo ?: return@runCatching
+                val active = BackendMode.isShizuku(this) && ShizukuEngine.isConsumingInput()
+                val baseFlags = info.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS.inv()
+                info.flags = if (active) {
+                    baseFlags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+                } else {
+                    baseFlags
+                }
+                if (Build.VERSION.SDK_INT >= 34) {
+                    info.motionEventSources = if (active) {
+                        if (ShizukuEngine.currentInputMode == "kbm") InputDevice.SOURCE_MOUSE
+                        else InputDevice.SOURCE_JOYSTICK or InputDevice.SOURCE_DPAD
+                    } else 0
+                }
+                serviceInfo = info
+            }
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -44,16 +65,37 @@ class ShizukuAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (!BackendMode.isShizuku(this)) return false
+        if (!BackendMode.isShizuku(this) || !ShizukuEngine.isConsumingInput()) return false
         val kc = event.keyCode
-        if (kc == KeyEvent.KEYCODE_VOLUME_UP || kc == KeyEvent.KEYCODE_VOLUME_DOWN || kc == KeyEvent.KEYCODE_POWER) {
+        // Системные клавиши телефона и скриншота всегда пропускаем нативно
+        if (kc == KeyEvent.KEYCODE_VOLUME_UP ||
+            kc == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            kc == KeyEvent.KEYCODE_VOLUME_MUTE ||
+            kc == KeyEvent.KEYCODE_POWER ||
+            kc == KeyEvent.KEYCODE_SYSRQ ||
+            kc == KeyEvent.KEYCODE_CAMERA ||
+            kc == KeyEvent.KEYCODE_ASSIST ||
+            kc == KeyEvent.KEYCODE_VOICE_ASSIST
+        ) {
             return false
         }
-        if (event.repeatCount > 0) return ShizukuEngine.isConsumingInput()
-        val pressed = event.action == KeyEvent.ACTION_DOWN
-        if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
+        if (event.repeatCount > 0) {
+            return consumedKeys.contains(kc)
+        }
+        val act = event.action
+        if (act != KeyEvent.ACTION_DOWN && act != KeyEvent.ACTION_UP) return false
+        val pressed = act == KeyEvent.ACTION_DOWN
         val name = mapKeyCode(kc) ?: return false
-        return ShizukuEngine.onKeyInput(name, pressed)
+
+        return if (pressed) {
+            val used = ShizukuEngine.onKeyInput(name, true)
+            if (used) consumedKeys.add(kc) else consumedKeys.remove(kc)
+            used
+        } else {
+            val was = consumedKeys.remove(kc)
+            val used = ShizukuEngine.onKeyInput(name, false)
+            was || used
+        }
     }
 
     override fun onMotionEvent(event: MotionEvent) {
@@ -80,15 +122,12 @@ class ShizukuAccessibilityService : AccessibilityService() {
             if (relX != 0f || relY != 0f) {
                 ShizukuEngine.onMouseMotion(relX, relY)
             } else {
-                val x = event.x
-                val y = event.y
+                val x = event.x; val y = event.y
                 if (lastMouseX >= 0f && lastMouseY >= 0f) {
-                    val dx = x - lastMouseX
-                    val dy = y - lastMouseY
+                    val dx = x - lastMouseX; val dy = y - lastMouseY
                     if (dx != 0f || dy != 0f) ShizukuEngine.onMouseMotion(dx, dy)
                 }
-                lastMouseX = x
-                lastMouseY = y
+                lastMouseX = x; lastMouseY = y
             }
             val vscroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
             if (vscroll != 0f) ShizukuEngine.onMouseWheel(vscroll)
